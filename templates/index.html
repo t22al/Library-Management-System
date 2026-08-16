@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+
+{% block title %}Library Management System{% endblock %}
+
+{% block content %}
+
+<h1>Library Management System</h1>
+
+<h2>Add Book</h2>
+
+<form id="bookForm">
+    <input type="text" id="isbn" placeholder="ISBN" required>
+    <input type="text" id="title" placeholder="Title" required>
+    <input type="text" id="author" placeholder="Author" required>
+    <input type="text" id="genre" placeholder="Genre" required>
+    <input type="number" id="quantity" placeholder="Quantity" min="1" required>
+    <button type="submit">Add Book</button>
+</form>
+
+<hr>
+
+<h2>Register Member</h2>
+
+<form id="memberForm">
+    <input type="text" id="memberName" placeholder="Member Name" required>
+    <input type="text" id="memberContact" placeholder="Contact" required>
+    <button type="submit">Register Member</button>
+</form>
+
+<hr>
+
+<h2>Borrow Book</h2>
+
+<form id="borrowForm">
+    <input type="number" id="borrowBookId" placeholder="Book ID" required>
+    <input type="number" id="borrowMemberId" placeholder="Member ID" required>
+    <input type="date" id="dueDate" required>
+    <button type="submit">Borrow Book</button>
+</form>
+
+<hr>
+
+<h2>Return Book</h2>
+
+<form id="returnForm">
+    <input type="number" id="returnTransactionId" placeholder="Transaction ID" required>
+    <button type="submit">Return Book</button>
+</form>
+
+<div id="message"></div>
+
+<hr>
+
+<h2>Books</h2>
+
+<input type="text" id="search" placeholder="Search by ISBN, title, author, or genre">
+<button onclick="searchBooks()">Search</button>
+<button onclick="loadBooks()">Show All Books</button>
+
+<div id="books"></div>
+
+<hr>
+
+<h2>Members</h2>
+
+<button onclick="loadMembers()">Show Members</button>
+
+<div id="members"></div>
+
+<hr>
+
+<h2>Transaction History</h2>
+
+<button onclick="loadTransactions()">Show Transactions</button>
+
+<div id="transactions"></div>
+
+<script>
+document.getElementById("bookForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const book = {
+        isbn: document.getElementById("isbn").value,
+        title: document.getElementById("title").value,
+        author: document.getElementById("author").value,
+        genre: document.getElementById("genre").value,
+        quantity: document.getElementById("quantity").value
+    };
+
+    const response = await fetch("/books", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(book)
+    });
+
+    const data = await response.json();
+    document.getElementById("message").innerText = data.message;
+
+    if (response.ok) {
+        document.getElementById("bookForm").reset();
+        loadBooks();
+    }
+});
+
+
+document.getElementById("memberForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const member = {
+        name: document.getElementById("memberName").value,
+        contact: document.getElementById("memberContact").value
+    };
+
+    const response = await fetch("/members", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(member)
+    });
+
+    const data = await response.json();
+    document.getElementById("message").innerText = data.message;
+
+    if (response.ok) {
+        document.getElementById("memberForm").reset();
+        loadMembers();
+    }
+});
+
+
+document.getElementById("borrowForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const borrowData = {
+        book_id: document.getElementById("borrowBookId").value,
+        member_id: document.getElementById("borrowMemberId").value,
+        due_date: document.getElementById("dueDate").value
+    };
+
+    const response = await fetch("/borrow", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(borrowData)
+    });
+
+    const data = await response.json();
+    document.getElementById("message").innerText = data.message;
+
+    if (response.ok) {
+        document.getElementById("borrowForm").reset();
+        loadBooks();
+        loadTransactions();
+    }
+});
+
+
+document.getElementById("returnForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const transactionId =
+        document.getElementById("returnTransactionId").value;
+
+    const response = await fetch("/return/" + transactionId, {
+        method: "PUT"
+    });
+
+    const data = await response.json();
+    document.getElementById("message").innerText = data.message;
+
+    if (response.ok) {
+        document.getElementById("returnForm").reset();
+        loadBooks();
+        loadTransactions();
+    }
+});
+
+
+async function loadBooks() {
+    const response = await fetch("/books");
+    const books = await response.json();
+
+    displayBooks(books);
+}
+
+
+async function searchBooks() {
+    const search = document.getElementById("search").value;
+
+    const response = await fetch(
+        "/books?search=" + encodeURIComponent(search)
+    );
+
+    const books = await response.json();
+
+    displayBooks(books);
+}
+
+
+function displayBooks(books) {
+    let html = "";
+
+    if (books.length === 0) {
+        html = "<p>No books found.</p>";
+    } else {
+        books.forEach(book => {
+            html += `
+                <div>
+                    <strong>${book.title}</strong><br>
+                    Book ID: ${book.id}<br>
+                    ISBN: ${book.isbn}<br>
+                    Author: ${book.author}<br>
+                    Genre: ${book.genre}<br>
+                    Available Copies: ${book.quantity}<br><br>
+
+                    <button onclick="updateBook(${book.id})">
+                        Update
+                    </button>
+
+                    <button onclick="deleteBook(${book.id})">
+                        Delete
+                    </button>
+                </div>
+                <hr>
+            `;
+        });
+    }
+
+    document.getElementById("books").innerHTML = html;
+}
+
+
+async function loadMembers() {
+    const response = await fetch("/members");
+    const members = await response.json();
+
+    let html = "";
+
+    if (members.length === 0) {
+        html = "<p>No members found.</p>";
+    } else {
+        members.forEach(member => {
+            html += `
+                <div>
+                    <strong>Member ID: ${member.id}</strong><br>
+                    Name: ${member.name}<br>
+                    Contact: ${member.contact}
+                </div>
+                <hr>
+            `;
+        });
+    }
+
+    document.getElementById("members").innerHTML = html;
+}
+
+
+async function loadTransactions() {
+    const response = await fetch("/transactions");
+    const transactions = await response.json();
+
+    let html = "";
+
+    if (transactions.length === 0) {
+        html = "<p>No transactions found.</p>";
+    } else {
+        transactions.forEach(transaction => {
+            html += `
+                <div>
+                    <strong>Transaction ID: ${transaction.id}</strong><br>
+                    Book: ${transaction.book_title}<br>
+                    Member: ${transaction.member_name}<br>
+                    Borrow Date: ${transaction.borrow_date}<br>
+                    Due Date: ${transaction.due_date}<br>
+                    Return Date: ${transaction.return_date || "Not returned"}<br>
+                    Late Fee: $${transaction.late_fee}
+                </div>
+                <hr>
+            `;
+        });
+    }
+
+    document.getElementById("transactions").innerHTML = html;
+}
+
+
+async function updateBook(id) {
+    const title = prompt("Enter new title:");
+    if (title === null) return;
+
+    const author = prompt("Enter new author:");
+    if (author === null) return;
+
+    const genre = prompt("Enter new genre:");
+    if (genre === null) return;
+
+    const quantity = prompt("Enter new quantity:");
+    if (quantity === null) return;
+
+    const response = await fetch("/books/" + id, {
+        method: "PUT",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            title: title,
+            author: author,
+            genre: genre,
+            quantity: quantity
+        })
+    });
+
+    const data = await response.json();
+
+    document.getElementById("message").innerText = data.message;
+
+    loadBooks();
+}
+
+
+async function deleteBook(id) {
+    const response = await fetch("/books/" + id, {
+        method: "DELETE"
+    });
+
+    const data = await response.json();
+
+    document.getElementById("message").innerText = data.message;
+
+    loadBooks();
+}
+</script>
+
+{% endblock %}
